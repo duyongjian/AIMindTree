@@ -7,11 +7,12 @@ REM     scripts\run_llm_server.bat              默认 8787 端口
 REM     scripts\run_llm_server.bat --port 8788  端口被占时换一个
 REM
 REM  它做两件事：
-REM    1) 检查 llama-server 是否在 127.0.0.1:8085 跑着 —— 不通就报错退出，**不会自动拉起**
+REM    1) 探测 llama-server 是否在 127.0.0.1:8085 跑着 —— 仅作 WARN 提示，不影响启动
 REM    2) 启动 LLM Server（Python）—— http://127.0.0.1:8787
 REM
-REM  推理后端是本地 llama.cpp（llama-server），**不再使用 Ollama**。
-REM  llama-server 请用 scripts\run_llama_server.bat 单独启动（不启 Python 服务端）。
+REM  llm_server 现在是多后端管理后台 + 任务队列 + 配置中心，本地 llama.cpp 没起也能启动：
+REM  管理后台 / 云端后端（MiniMax 等）仍可用，只有本地推理会失败。
+REM  需要本地推理时，另开 scripts\run_llama_server.bat（它只起 llama-server，不起 Python 服务端）。
 REM
 REM  启动后：
 REM    管理后台   http://127.0.0.1:8787/admin
@@ -47,24 +48,22 @@ if exist "%VENV%" (
     echo     "%BASE%" -m pip install -r "%REPO%\llm_server\requirements.txt"
 )
 
-REM ---------- [1/2] 检查 llama-server（本地推理后端） ----------
-REM 本脚本**不负责拉起** llama-server，只检查 8085 端口是否在跑。
-REM llama-server 是独立进程，请先用 run_llama_server.bat（或 D:\Local_Llama\ 下的启动脚本）启动。
-echo [llm_server] [1/2] checking llama-server on %LLAMA_HOST%:%LLAMA_PORT% ...
+REM ---------- [1/2] 探测 llama-server（仅提示，不阻断启动） ----------
+REM llm_server 的角色是管理后台 + 多后端推理代理 + 任务队列；本地 llama.cpp 不在
+REM 并不影响它启动（config.yaml 亦约定「没起不影响 llm_server 启动」）。
+REM 这里只做软性探测：在线打印 OK，不在线打印 WARN 后继续往下走。
+echo [llm_server] [1/2] probing llama-server on %LLAMA_HOST%:%LLAMA_PORT% ...
 
 curl -s -m 3 http://%LLAMA_HOST%:%LLAMA_PORT%/health >nul 2>&1
 if not errorlevel 1 goto :llama_ready
 
-echo [llm_server] ERROR: llama-server 未在 %LLAMA_HOST%:%LLAMA_PORT% 运行
-echo [llm_server] 本脚本不会自动启动它，请先手动启动后再重跑本脚本：
-echo     1^) 运行 scripts\run_llama_server.bat（或 D:\Local_Llama\ 下的启动脚本）
-echo     2^) 27B 模型加载 + 首次 CUDA 初始化要几十秒，等 /health 通了再回来
-echo     3^) 一直起不来就检查：显存被占满（nvidia-smi）/ 模型路径 / 参数档位
-pause
-endlocal & exit /b 1
+echo [llm_server] WARN: llama-server 未在 %LLAMA_HOST%:%LLAMA_PORT% 响应。
+echo [llm_server] llm_server 仍将启动（管理后台 / 云端后端可用）；
+echo [llm_server] 本地 llama.cpp 推理会失败，需要时请另开 scripts\run_llama_server.bat
 
 :llama_ready
-echo [llm_server] llama-server OK（http://%LLAMA_HOST%:%LLAMA_PORT%/health）
+echo [llm_server] llama-server probe done（http://%LLAMA_HOST%:%LLAMA_PORT%/health）
+
 
 REM ---------- [2/2] LLM Server ----------
 echo [llm_server] [2/2] starting LLM Server ...
