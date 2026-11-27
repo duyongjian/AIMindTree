@@ -105,6 +105,10 @@ workflows:
     scripts:
       - name: 获取依赖
         script: flutter pub get
+      - name: 生成 Flutter iOS xcconfig 配置
+        # 必须在 build 前生成 Generated.xcconfig，且 Debug/Release.xcconfig
+        # 入口文件已提交到仓库（内含 #include "Generated.xcconfig"）。
+        script: flutter build ios --config-only
       - name: 构建 iOS release .app（不签名）
         script: flutter build ios --no-codesign
       - name: 打包成不签名 IPA

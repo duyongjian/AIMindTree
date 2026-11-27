@@ -48,8 +48,9 @@ unlinked_.ds
 **/android/**/gradle-wrapper.properties
 
 # iOS
-**/ios/Flutter/Debug.xcconfig
-**/ios/Flutter/Release.xcconfig
+# NOTE: Debug.xcconfig / Release.xcconfig 是 Xcode 构建配置入口（内含
+# #include "Generated.xcconfig"），必须随仓库提交，否则 CI 检出后
+# iOS 构建报 "Missing Flutter build settings"。只忽略 Generated.xcconfig。
 **/ios/Flutter/Generated.xcconfig
 **/ios/Flutter/flutter_export_environment.sh
 **/ios/Flutter/App.framework
