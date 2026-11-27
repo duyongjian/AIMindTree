@@ -14,6 +14,12 @@
 ///
 /// 手机端（Android/iOS）通常用 VPN 的 TUN/全局模式在系统层接管，无需本逻辑；
 /// 若未探测到，返回 DIRECT（与改前一致）。
+/// **重要**：本地端口探测（`_probeCommonLocalProxyPorts`）只在桌面端执行。
+/// 手机上的 `127.0.0.1:1080` 是设备自身，并非电脑上的 Clash/v2ray；若误把
+/// 它当代理，外网同步请求会全部塞进这个本机端口并被掐断，表现为
+/// `Connection closed before full header was received`（iOS 实测踩坑）。
+/// 手机端仍需走代理时，请在设置页「服务器与网络」手动填代理（如 VPN 的
+/// 本地 HTTP 端口），手动代理优先级高于自动探测。
 library;
 
 import 'dart:async';
@@ -48,8 +54,13 @@ Future<void> initSystemProxy() async {
   _detectedProxy = await _validated(_proxyFromEnvVars());
   if (_detectedProxy != null) return;
   // 再探测常见本地端口（无子进程、最快；Clash 默认就监听这些端口）。
-  _detectedProxy = await _probeCommonLocalProxyPorts();
-  if (_detectedProxy != null) return;
+  // 仅桌面端探测：手机上的 127.0.0.1:xxxx 是设备自身，不是电脑上的代理软件，
+  // 误判会让所有外网请求走本机端口被掐断（iOS 实测 Connection closed）。
+  // 手机端走代理请用设置页手动代理（优先级更高）或 VPN 全局模式。
+  if (!Platform.isAndroid && !Platform.isIOS) {
+    _detectedProxy = await _probeCommonLocalProxyPorts();
+    if (_detectedProxy != null) return;
+  }
   // 最后读 Windows 系统代理注册表兜底。
   if (Platform.isWindows) {
     _detectedProxy = await _validated(await _proxyFromWindowsRegistry());
