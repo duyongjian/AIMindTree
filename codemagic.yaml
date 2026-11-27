@@ -83,3 +83,40 @@ workflows:
         notify:
           success: false
           failure: false
+
+  # ===== 不签名 IPA（侧载 / 测试用，无需 Apple 开发者证书）=====
+  # 在 Codemagic 云端 mac_mini_m2 上构建：flutter build ios --no-codesign
+  # 产出 build/ios/iphoneos/Runner.app，再手动打成标准 IPA 结构
+  # （Payload/Runner.app + zip）。此 IPA 未经签名，只能用 AltStore / Sideloadly
+  # 等工具侧载，且 7 天后会因签名过期需重签，无法上架 App Store。
+  build-ios-unsigned:
+    name: Build iOS (unsigned IPA, sideload)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    working_directory: aimindtree_app
+    environment:
+      flutter: "3.47.2"
+      xcode: latest
+      cocoapods: default
+      # 故意不配置 ios_signing —— 这是「不签名」的关键
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - ~/Library/Caches/CocoaPods
+    scripts:
+      - name: 获取依赖
+        script: flutter pub get
+      - name: 构建 iOS release .app（不签名）
+        script: flutter build ios --no-codesign
+      - name: 打包成不签名 IPA
+        script: |
+          set -e
+          cd build/ios/iphoneos
+          rm -rf Payload AIMindTree_unsigned.ipa
+          mkdir Payload
+          cp -r Runner.app Payload/
+          zip -qr AIMindTree_unsigned.ipa Payload
+          echo "unsigned IPA -> $(pwd)/AIMindTree_unsigned.ipa"
+          ls -lh AIMindTree_unsigned.ipa
+    artifacts:
+      - aimindtree_app/build/ios/iphoneos/AIMindTree_unsigned.ipa
