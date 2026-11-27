@@ -53,16 +53,15 @@ workflows:
       flutter: "3.47.2"
       xcode: latest
       cocoapods: default
-      # iOS 代码签名：在 Codemagic 控制台「iOS code signing」上传发布证书 +
-      # 描述文件，并在下方填对应名称（需与 Apple Developer 后台一致）。
+      # iOS 代码签名：Codemagic 要求二选一，不可同时配置
+      # 「distribution_type + bundle_identifier」与「provisioning_profiles / certificates」。
+      # 这里采用自动签名（distribution_type + bundle_identifier）：
+      # 需在 Codemagic 控制台「iOS code signing」关联 Apple Developer 账号。
       # distribution_type 可选：app_store / ad_hoc / development。
+      # 若改用手动签名，删除下面两行、改用 provisioning_profiles + certificates。
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.example.aimindtree   # TODO: 换成你的真实 Bundle ID
-        provisioning_profiles:
-          - AIMindTree App Store Profile           # TODO: 换成你的描述文件名称
-        certificates:
-          - AIMindTree Distribution Certificate     # TODO: 换成你的证书名称
+        bundle_identifier: com.aimindtree.aimindtreeApp
     cache:
       cache_paths:
         - ~/.pub-cache
